@@ -1,58 +1,63 @@
 # YuanZen
 
-**How much can I spend today if my next transfer buys fewer yuan?**
+**Can I pay rent on time if my next transfer is late or buys fewer yuan?**
 
-YuanZen helps international students in China plan spending in CNY while receiving money in another currency. It works in English and Russian without an account.
+YuanZen is a bilingual cash flow and exchange rate planner for international students in China. It works in English and Russian without an account.
 
-[Open YuanZen](https://vgavrikova22.github.io/YuanZen/) · [Explore the budget](https://vgavrikova22.github.io/YuanZen/#budget) · [Read the research background](https://vgavrikova22.github.io/YuanZen/#about)
+[Open YuanZen](https://vgavrikova22.github.io/YuanZen/) · [Try Risk Lab](https://vgavrikova22.github.io/YuanZen/#risk) · [Research background](https://vgavrikova22.github.io/YuanZen/#about)
 
 ![Jade mountains, a lake and a small boat in the YuanZen landscape](lake.webp)
 
 ## Try the sample in 30 seconds
 
-Open the app in a fresh browser session and select **Budget**. In the sample, a student already has ¥2,000 and expects a $600 transfer. The illustrative rate is 0.15 USD per CNY. Look at **Currency risk** to see how much of the plan depends on that transfer.
+Open Risk Lab in a fresh browser session. In the example a student started with ¥3,150 and has spent ¥1,150. A $600 transfer is expected at an illustrative 0.15 USD per CNY.
 
-| Monthly plan | Expected | Transfer buys 10% fewer yuan |
+| Monthly plan | Expected | Rate drops 10% |
 |---|---:|---:|
-| Already in CNY | ¥2,000 | ¥2,000 |
-| Expected transfer in CNY | ¥4,000 | ¥3,600 |
-| Recorded expenses | ¥2,750 | ¥2,750 |
-| Savings goal | ¥800 | ¥800 |
-| **Available to spend** | **¥2,450** | **¥2,050** |
+| Cash on hand | ¥2,000 | ¥2,000 |
+| Pending transfer | ¥4,000 | ¥3,600 |
+| Unpaid bills and daily essentials | ¥4,000 | ¥4,000 |
+| Savings goal | ¥1,000 | ¥1,000 |
+| **Free budget** | **¥1,000** | **¥600** |
 
-The ¥400 loss reduces available spending by **16.3%**. The money already held in yuan stays unchanged. All example amounts are simulated.
+A 10% exchange rate decline cuts the free budget by **40%**. Select **Combined** to add a seven-day delay and a ¥300 cost. Look for the first shortfall on the calendar. Move the reserve slider to compare the cost of each choice.
 
-## Why savings come first
+## How the research shaped the tool
 
-I asked international students in mainland China how they would cover a hypothetical ¥400 shortfall. In my survey, students who depended entirely on currency conversion more often said they would cut spending to cover the full amount. Among those willing to use savings, both groups planned to withdraw ¥200 on average.
+I asked international students in mainland China how they would cover a hypothetical ¥400 shortfall. In my survey, students who depended entirely on currency conversion more often said they would cut spending to cover the full amount. Among those willing to use savings, both groups planned to withdraw ¥200 on average. These were stated intentions. In Risk Lab each user decides how much of a loss to absorb from savings.
 
-The survey captures intentions in a hypothetical situation. It informed a design choice. Users set their own savings goal before the app calculates a daily spending limit.
+## Plan a month
 
-## How to use your own budget
+1. Set opening funds before recorded expenses. Leave out transfers and the separate reserve. Enter a savings goal and a daily minimum for essentials still to be paid.
+2. In Budget, enter each expected transfer, its date, fees and optional bank quote in foreign currency per yuan. When it arrives, change its status to Received and enter the actual net credit. Do not also add it to opening funds.
+3. Add unpaid bills. Mark a saved bill as paid today to turn it into an expense. Avoid including the same cost in your daily minimum or entering it twice.
+4. Test rate declines, delays and one-off purchases. Use the stress map and reverse limits to see which dates and obligations constrain spending.
 
-1. Choose **Set up budget**. Enter existing yuan funds and the expected transfer separately. Select the transfer currency and enter any percentage fee.
-2. Use the reference rate or enter the bank's quote in foreign currency units per yuan. Set a monthly savings goal.
-3. Record expenses in yuan. When a transfer arrives, move the amount received into yuan funds and reduce the pending transfer to avoid double counting.
-4. Review the spending breakdown, daily limit and 10% downside scenario. When the balance is negative, the app shows the shortfall.
+## Assumptions and limitations
 
-The daily limit divides available spending by the remaining calendar days in China, including today. It rounds down to the nearest fen. The stress scenario is illustrative and does not predict exchange rates.
+- Months are independent, in China time. Transfers without a current or future date are excluded from projections until updated. Manually reschedule a transfer crossing a month boundary. Received money stays fixed.
+- The model subtracts a one-off expense immediately. Transfers precede same-day bills. The daily minimum applies from today through month-end. The monthly savings goal is reserved on the last day. Daily discretionary capacity is the minimum over days of cumulative funds remaining divided by days elapsed, rounded down to the fen. A deficit sets that limit to zero.
+- The reverse test holds other factors fixed, changing the rate in basis points or the delay in whole days across all pending transfers. Critical rates quote yuan per foreign unit for one transfer at a time. A rate cannot fix a shortfall before arrival.
+- The reserve slider tests use of existing savings for the monthly loss. The repeat scenario assumes no replenishment or later recovery. A temporary liquidity gap is shown separately.
+- Historical comparison assumes the entire foreign amount is available from the start. Conversions use the first available quote on or after each scheduled date, with percentage and fixed costs per conversion. It compares net receipts, without interest or a model of payment deadlines. These scenarios do not predict future rates.
 
 ## Data and privacy
 
-- The converter supports 42 currencies, including CNY. [Frankfurter](https://frankfurter.dev/) supplies reference rates. The app shows dates and can fall back to stored rates. Bank quotes may differ.
-- The exchange-rate request contains no budget entries. Plans and expenses stay in browser local storage. They are unencrypted and have no cloud backup. Clearing site data removes them.
-- No survey responses are included. YuanZen does not move money or connect to bank accounts.
+The converter supports 42 currencies including CNY. [Frankfurter](https://frankfurter.dev/) supplies dated reference rates and optional daily history, with stored fallback when available. The included 2025 USD/CNY example uses selected observations from the Federal Reserve Board via [FRED DEXCHUS](https://fred.stlouisfed.org/series/DEXCHUS). Bank rates may differ.
+
+The GitHub Pages site uses Umami for website analytics. Dates and currency codes may be sent for rate lookups. Plans and expenses stay unencrypted in this browser without cloud backup. Clearing site data removes them. No participant-level records are distributed. YuanZen does not move money or connect to bank accounts.
 
 ## Development
 
-Static HTML, CSS and JavaScript. No build step or API key is required. From the project root, run the tests with Node.js and serve locally with Python 3.
+Run the following commands with Node.js and Python 3. No build step or API key is required.
 
 ```sh
 node test.cjs
+node risk.test.cjs
 python3 -m http.server 8080
 ```
 
-Open [localhost:8080](http://localhost:8080). [math.js](math.js) contains the calculations, [app.js](app.js) handles the interface and [test.cjs](test.cjs) checks the budget model, currency pairs and currency selectors.
+Open [localhost:8080](http://localhost:8080). The cash flow and stress calculations are in [engine.js](engine.js). The tests cover currency selectors, conversions, monthly boundaries, reserve limits, timing and joint shocks.
 
 ## Author and credits
 
