@@ -71,7 +71,7 @@ function syncPlanCurrency(select){
  select.dataset.currency=select.value;
  select.parentElement.querySelector('.currencyFlag').outerHTML=flag(select.value);
  $('#manual').value='';
- $('#manualLabel').textContent=t('Optional bank rate · 1 CNY in ','Курс банка (необязательно) · 1 CNY в ')+select.value;
+ $('#manualLabel').textContent=t('Bank rate · 1 ¥ in ','Курс банка · 1 ¥ в ')+select.value;
  error('');preview()
 }
 function converter(){
@@ -94,7 +94,7 @@ function breakdown(){
 }
 function expenses(all=false){
  const list=plan().items.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date));
- return '<section class="card expenses"><div class="row"><h2>'+ (all?t('All expenses','Все расходы'):t('Recent expenses','Последние расходы'))+'</h2>'+(!all&&list.length>5?action('budget',t('View all','Все'),'link'):'')+'</div>'+list.slice(0,all?undefined:5).map(i=>{
+ return '<section class="card expenses"><div class="row"><h2>'+ (all?t('All expenses','Все расходы'):t('Recent expenses','Последние расходы'))+'</h2>'+(all&&month<=today.slice(0,7)?action('add',t('Add expense','Добавить расход'),'link','plus'):!all&&list.length>5?action('budget',t('View all','Все'),'link'):'')+'</div>'+list.slice(0,all?undefined:5).map(i=>{
  const c=cats[i.c];
  return '<button class="expense" data-act="'+(example()?'copy-demo':'edit-'+i.id)+'"><span class="badge" style="background:'+c[4]+';color:'+['#507341','#ad491e','#266591','#976108','#524e9b','#765095','#944054','#4d5e59'][i.c]+'">'+ico(c[2])+'</span><span>'+esc(i.note||cat(i.c))+('<small>'+(i.note?cat(i.c)+' · ':'')+((i.essential??(i.c<4))?t('Essential','Обязательный'):t('Optional','Прочий'))+'</small>')+'</span><small>'+date(i.date,{month:'short',day:'numeric'})+'</small><b>−'+money(i.sum,true)+'</b></button>'
  }).join('')+(!list.length?'<p>'+t('No expenses this month.','В этом месяце пока нет расходов.')+'</p>':'')+'</section>'
@@ -106,9 +106,12 @@ function table(){
  let list=codes.filter(k=>k!=='CNY'&&k.includes(search.toUpperCase().trim()));
  return list.map(k=>'<button class="expense" data-act="select-'+k+'">'+flag(k)+'<span>'+k+'</span><small>'+date(rates[k].date)+'</small><b>¥'+fxText(1/rate(k))+'</b></button>').join('')||t('No matching currency','Валюта не найдена')
 }
+let quotesOpen=false;
 function market(){
- return '<div class="grid market"><section class="card"><div class="row"><h2>'+t('Yuan per unit','Юаней за единицу')+'</h2>'+action('refresh','','lite','refresh-cw',t('Refresh','Обновить'))+'</div><input type="search" id="search" aria-label="'+t('Currency code','Код валюты')+'" placeholder="'+t('Search by currency code','Поиск по коду валюты')+'" value="'+esc(search)+'"><div id="list">'+table()+'</div></section><div>'+converter()+'<p>'+t('Reference rates from Frankfurter. For cross rates, the earlier date is shown. Your bank may use a different rate.','Справочные курсы Frankfurter. Для кросс-курсов указана более ранняя дата. Курс банка может отличаться.')+'</p></div></div>'
+ const directory=`<details id="quoteMenu" ${quotesOpen?'open':''}><summary>${ico('coins',20)}<span>${t('All exchange rates','Все курсы валют')}</span><small>${codes.length-1} · ${t('CNY per unit','CNY за единицу')}</small>${ico('chevron-down',18)}</summary><input type="search" id="search" aria-label="${t('Currency code','Код валюты')}" placeholder="${t('Find a currency · RUB, USD, EUR','Поиск валюты · RUB, USD, EUR')}" value="${esc(search)}"><div id="list">${table()}</div></details>`;
+ return `<div class="twins rateGrid"><div class="stack">${converter()}${directory}</div>${costs()}</div>${historyPanel()}`
 }
+document.addEventListener('toggle',e=>{if(e.target.id==='quoteMenu'&&e.target.isConnected)quotesOpen=e.target.open},true);
 function about(){
  const findings=[
  [t('Spend less or dip into savings?','Сократить расходы или взять из накоплений?'),t('Students who relied entirely on currency conversion were more likely to say they would cover the full ¥400 by spending less.','Студенты, полностью зависевшие от обмена валюты, чаще отвечали, что сократят расходы на все 400 юаней.')],
@@ -135,14 +138,14 @@ function about(){
  <p>${t('I built the tool I wish I’d had when I first arrived in China.','Я сделала то, чего мне самой так не хватало, когда я только приехала в Китай.')}</p>
  <a href="mailto:vgavrikova22@gmail.com">vgavrikova22@gmail.com</a></section></article>`
 }
-const titles=()=>({home:t('Overview','Обзор'),budget:t('Budget','Бюджет'),risk:t('Risk Lab','Риски'),rates:t('Exchange rates','Курсы валют'),about:t('About & Research','О проекте')});
+const titles=()=>({home:t('Overview','Обзор'),budget:t('Budget','Бюджет'),risk:t('Risk Lab','Риски'),rates:t('Exchange rates','Курсы валют'),about:t('About','О проекте')});
 function render(){
  document.documentElement.lang=t('en','ru');document.title='YuanZen · '+titles()[page];
  $('header').innerHTML='<div class="wrap"><a class="brand" href="#home"><img src="coin.svg" width="39" height="39" alt="">YuanZen</a><nav>'+Object.entries(titles()).map(([k,v])=>'<a href="#'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</a>').join('')+'</nav><label class="picker language">'+ico('globe')+t('EN','RU')+ico('chevron-down',16)+'<select id="lang" aria-label="Language / Язык"><option value="en">English</option><option value="ru" '+(ru?'selected':'')+'>Русский</option></select></label></div>';
  const cal='<div class="month">'+action('prev','','','chevron-left',t('Previous month','Предыдущий месяц'))+ico('calendar-days')+date(month+'-01',{month:'long',year:'numeric'}).replace(' г.','')+action('next','','','chevron-right',t('Next month','Следующий месяц'))+'</div>';
  const finance=page!=='rates'&&page!=='about';
- const bar='<div class="top"><div><h1>'+titles()[page]+'</h1>'+(finance&&example()?action('copy-demo',t('Sample budget','Пример бюджета'),'pill','sprout'):'')+'</div>'+(finance?'<div>'+cal+action('add',t('Add expense','Добавить расход'),'primary','plus')+'</div>':'')+'</div>';
- main.innerHTML=bar+(page==='home'?'<div class="grid overview">'+summary()+converter()+insight()+'</div><div class="grid lower">'+breakdown()+expenses()+'</div>':page==='risk'?lab():page==='rates'?market()+costs()+historyPanel():page==='budget'?budget():about());
+ const bar='<div class="top"><div><h1>'+titles()[page]+'</h1>'+(finance&&example()?action('copy-demo',t('Sample budget','Пример бюджета'),'pill','sprout'):'')+'</div>'+(finance?'<div>'+cal+(page==='home'&&current()?action('add',t('Add expense','Добавить расход'),'primary','plus'):page==='budget'&&!closed()?action('plan',t('Edit budget','Изменить бюджет'),'primary','pencil'):page==='risk'?action('budget',t('Budget','Бюджет'),'outline','wallet'):'')+'</div>':'')+'</div>';
+ main.innerHTML=bar+(page==='home'?'<div class="grid overview">'+summary()+converter()+insight()+'</div><div class="grid lower">'+breakdown()+expenses()+'</div>':page==='risk'?lab():page==='rates'?market():page==='budget'?budget():about());
  paintLab();
  $('footer').innerHTML='<span>'+ico('lock-keyhole',16)+(storageOK?t('Data stays in this browser','Данные хранятся в этом браузере'):t('Storage unavailable · changes are temporary','Хранилище недоступно · изменения временные'))+'</span>'+(Object.keys(book).length?action('reset',t('Clear my data','Очистить мои данные'),'link'):'');
  updateFx()
@@ -154,9 +157,9 @@ function modal(title,body,save,submit,extra=''){
  if(!dialog.open)dialog.showModal();dialog.scrollTop=0
 }
 function field(name,label,v,ph='0.00'){
- return '<label>'+label+'<input autocomplete="off" inputmode="decimal" maxlength="17" id="'+name+'" value="'+(v?num(v/100,0,2).replace(/[, ](?=\d{3})|\u00a0/g,''):'')+'" placeholder="'+ph+'"></label>'
+ return '<label>'+label+'<input autocomplete="off" inputmode="decimal" maxlength="17" id="'+name+'" value="'+(v?num(v/100,0,2).replace(/[, ](?=\d{3})|\u00a0/g,''):'')+'" placeholder="'+(ru?ph.replace('.',','):ph)+'"></label>'
 }
-function error(msg){$('[role=alert]').textContent=msg}
+function error(msg){const el=$('[role=alert]');if(!el)return;el.textContent=msg;if(msg)el.scrollIntoView({block:'nearest'})}
 function value(id){return cash($('#'+id).value||'0')}
 function save(){
  freeze();remember();write('plans',book);dialog.close();render();toast(storageOK?t('Saved in this browser','Сохранено в браузере'):t('Temporary session only','Только для текущего сеанса'))
@@ -187,6 +190,11 @@ document.addEventListener('click',e=>{
  const k=e.target.closest('[data-act]')?.dataset.act;if(!k)return;
  if(k==='copy-demo')copyDemo();else if(k==='risk')location.hash='risk';
  else if(k==='fetchhist')loadHistory();
+ else if(k.startsWith('view-')){
+ riskView=k.slice(5);
+ document.querySelectorAll('#riskViews button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.act===k));
+ document.querySelectorAll('[data-view]').forEach(el=>el.hidden=el.dataset.view!==riskView);
+ }
  else if(k.startsWith('hist-')){histIndex=+k.split('-')[1];repaintHistory()}
  else if(k.startsWith('preset-')||k.startsWith('cell-')||k.startsWith('share-')){
  const [kind,i,j]=k.split('-');
@@ -219,14 +227,14 @@ document.addEventListener('click',e=>{
  modal(reset?t('Clear all monthly plans and expenses?','Очистить все планы и расходы?'):t('Delete this expense?','Удалить расход?'),'<p>'+t('This cannot be undone.','Действие нельзя отменить.')+'</p>',t('Delete','Удалить'),()=>{if(reset){book={};histIndex=0;scenario={drop:10,delay:0,extra:0};share=50;rounds=3}else book[month].items=book[month].items.filter(o=>o.id!==editing.id);save()},action('close',t('Cancel','Отмена'),'outline'))
  }else if(k==='swap'){[inputCode,outputCode]=[outputCode,inputCode];render()}
  else if(k==='refresh')refresh(true);
- else if(k.startsWith('select-')){inputCode=k.slice(7);outputCode='CNY';render();$('#amount').focus();$('#amount').select()}
+ else if(k.startsWith('select-')){inputCode=k.slice(7);outputCode='CNY';quotesOpen=false;search='';render();$('#amount').focus();$('#amount').select()}
 });
 document.addEventListener('input',e=>{
  const {id,value:v}=e.target;
  if(id==='code')return syncPlanCurrency(e.target);
  if(id==='amount'){amount=v;updateFx()}
  if(id==='search'){search=v;$('#list').innerHTML=table()}
- if($('#preview'))preview()
+ if($('#preview')){error('');preview()}
 });
 document.addEventListener('change',e=>{
  const {id,value:v}=e.target;
@@ -237,6 +245,7 @@ document.addEventListener('change',e=>{
  else{if(v===inputCode)inputCode=outputCode;outputCode=v}
  render();$('#'+id).focus()
  }
+ if(id==='mobileScenario'&&+v>=0){$('#presets [data-act="preset-'+v+'"]').click();e.target.focus({preventScroll:true})}
  if(id==='code')syncPlanCurrency(e.target);if(id==='status'){
  if($('#status').value==='yes'&&$('#due').value>today||$('#status').value==='no'&&$('#due').value<today)$('#due').value=when(0);
  preview()

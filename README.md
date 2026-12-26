@@ -20,7 +20,7 @@ Open Risk Lab in a fresh browser session. In the example a student started with 
 | Savings goal | ¥1,000 | ¥1,000 |
 | **Free budget** | **¥1,000** | **¥600** |
 
-A 10% exchange rate decline cuts the free budget by **40%**. Select **Combined** to add a seven-day delay and a ¥300 cost. Look for the first shortfall on the calendar. Move the reserve slider to compare the cost of each choice.
+A 10% exchange rate decline cuts the free budget by **40%**. Select **Both + cost** to add a seven-day delay and a ¥300 cost. Open **Calendar** to see the first shortfall. Move the reserve slider to compare the cost of each choice.
 
 ## How the research shaped the tool
 
@@ -28,10 +28,12 @@ I asked international students in mainland China how they would cover a hypothet
 
 ## Plan a month
 
-1. Set opening funds before recorded expenses. Leave out transfers and the separate reserve. Enter a savings goal and a daily minimum for essentials still to be paid.
-2. In Budget, enter each expected transfer, its date, fees and optional bank quote in foreign currency per yuan. When it arrives, change its status to Received and enter the actual net credit. Do not also add it to opening funds.
+1. Choose **Set up budget**. Enter opening yuan funds, the foreign amount, commission and an optional bank rate in units per yuan. Enter your savings goal. Expand the reserve section if needed.
+2. Choose a transfer date and status in the same form. In Budget use **+ Add** for additional transfers. When it arrives, change its status to Received and enter the actual net credit. Do not also add it to opening funds.
 3. Add unpaid bills. Mark a saved bill as paid today to turn it into an expense. Avoid including the same cost in your daily minimum or entering it twice.
 4. Test rate declines, delays and one-off purchases. Use the stress map and reverse limits to see which dates and obligations constrain spending.
+
+In Exchange rates, expand **All exchange rates** to search the full list. Historical scenarios show the latest check time. If the exchange rates are unchanged, the app confirms that the check succeeded. Open the comparison below the chart to see each month.
 
 ## Assumptions and limitations
 
@@ -54,6 +56,7 @@ Run the following commands with Node.js and Python 3. No build step or API key i
 ```sh
 node test.cjs
 node risk.test.cjs
+node --test ui.test.cjs
 python3 -m http.server 8080
 ```
 
