@@ -3,7 +3,7 @@ const current=()=>month===today.slice(0,7), closed=()=>month<today.slice(0,7);
 const firstDay=()=>current()?+today.slice(-2):1;
 const when=offset=>stamp(month,Math.min(endDay(month),firstDay()+offset));
 const dayText=d=>date(d,{day:'numeric',month:'short'});
-const data=()=>model(plan(),month,today,rate);
+const data=()=>example()?model(plan(),demoMonth,demoDate,rate):model(plan(),month,today,rate);
 const line=(key,v)=>`<div class="key">${key}<b>${v}</b></div>`;
 const tag=(name,value)=>`<div><span>${name}</span><b>${value}</b></div>`;
 const metrics=(...rows)=>`<div class="numbers">${rows.map(r=>tag(...r)).join('')}</div>`;
@@ -13,10 +13,11 @@ const tip=msg=>`<p class="hint">${msg}</p>`;
 const link=(k,name)=>action(k,name,'link');
 const dateField=(id,label,day,min=month+'-01',max=stamp(month,endDay(month)))=>`<label>${label}<input type="date" required id="${id}" min="${min}" max="${max}" value="${day}"></label>`;
 const pair=(a,b)=>'<div class="pair">'+a+b+'</div>';
-function sample(){
+function sample(m=month,start=firstDay()){
+ const when=offset=>stamp(m,Math.min(endDay(m),start+offset));
  const p={...blank(),fixed:315000,foreign:60000,manual:.15,goal:100000,reserve:80000,due:when(2),floor:3000};
- p.items=[[0,600],[1,280],[2,120],[3,80],[4,70]].map(([c,v],i)=>({c,sum:v*100,note:[t('Housing deposit','Залог за жильё'),t('Groceries','Продукты'),t('Metro pass','Проездной'),t('Mobile plan','Мобильная связь'),t('Cinema','Кино')][i],date:stamp(month,Math.max(1,firstDay()-4+i)),id:i,essential:i!==4}));
- p.bills=[{date:when(3),sum:210000,note:t('Rent','Аренда'),c:0},{date:when(31),sum:190000-days(month,today)*p.floor,note:t('Tuition instalment','Взнос за обучение'),c:5}];
+ p.items=[[0,600],[1,280],[2,120],[3,80],[4,70]].map(([c,v],i)=>({c,sum:v*100,note:[t('Housing deposit','Залог за жильё'),t('Groceries','Продукты'),t('Metro pass','Проездной'),t('Mobile plan','Мобильная связь'),t('Cinema','Кино')][i],date:stamp(m,Math.max(1,start-4+i)),id:i,essential:i!==4}));
+ p.bills=[{date:when(3),sum:210000,note:t('Rent','Аренда'),c:0},{date:when(31),sum:190000-(endDay(m)-start+1)*p.floor,note:t('Tuition instalment','Взнос за обучение'),c:5}];
  return p;
 }
 function summary(){
@@ -26,7 +27,7 @@ function summary(){
 const warning=a=>a.missing?`<a href="#budget" class="notice">${t('Unconfirmed or overdue transfers excluded. Check dates in Budget.','Переводы без даты или с прошедшим сроком исключены. Проверьте даты в бюджете.')}</a>`:'';
 function verdict(a,z){
  if(!a.n)return t('This month is closed.','Месяц завершён.');
- if(z.need)return t('First shortfall on ','Первый дефицит ')+dayText(stamp(month,z.first))+t('. To cover essentials you need ','. Для обязательных трат нужно ещё ')+money(z.need)+'.';
+ if(z.need)return t('First shortfall on ','Первый дефицит ')+dayText(stamp(a.m,z.first))+t('. To cover essentials you need ','. Для обязательных трат нужно ещё ')+money(z.need)+'.';
  if(z.topup)return t('Essentials covered. Savings gap of ','Обязательные расходы покрыты. До цели не хватает ')+money(z.topup)+'.';
  return t('Bills and savings goal covered.','Обязательные расходы и цель накоплений покрыты.');
 }
@@ -45,7 +46,7 @@ function insight(){
 function budget(){
  const p=plan(),a=data(),z=project(a),e=totalOf(p.items.filter(i=>i.essential??(i.c<4)),i=>i.sum);
  const list=a.all.map(x=>`<button class="event" data-act="transfer-${x.i}"><span>${flag(x.code)} ${num(x.foreign/100,2)} ${x.code}</span><b>${money(x.received?x.actual:net(x,x.unit))}</b><small>${x.received?t('Received','Зачислено'):t('Expected','Ожидается')} · ${x.due?dayText(x.due):t('Set date','Укажите дату')}${x.received?'':' · '+(x.manual?t('Manual','Вручную'):t('Reference','Справочный'))+' · 1 '+x.code+' = ¥'+fxText(x.unit)}</small><small>${t('Edit','Изменить')} ›</small></button>`).join('');
- const bills=(p.bills||[]).map((b,i)=>({b,i})).sort((u,v)=>u.b.date.localeCompare(v.b.date)).map(({b,i})=>`<button class="event" data-act="bill-${i}"><span>${esc(b.note)}</span><b>${money(b.sum)}</b><small>${dayText(b.date)} ${b.date<today?t('· overdue','· просрочено'):''}</small><small>${t('Edit / pay','Изменить / оплатить')} ›</small></button>`).join('');
+ const bills=(p.bills||[]).map((b,i)=>({b,i})).sort((u,v)=>u.b.date.localeCompare(v.b.date)).map(({b,i})=>`<button class="event" data-act="bill-${i}"><span>${esc(b.note)}</span><b>${money(b.sum)}</b><small>${dayText(b.date)} ${!example()&&b.date<today?t('· overdue','· просрочено'):''}</small><small>${t('Edit / pay','Изменить / оплатить')} ›</small></button>`).join('');
  return warning(a)+`<div class="twins">${card(t('Monthly plan','План на месяц'),
  line(t('Opening funds','Начальная сумма'),money(p.fixed))+line(t('Received','Зачислено'),money(a.cashNow-p.fixed+a.spent))+line(t('Spent · essential / other','Расходы · обязательные / прочие'),money(e)+' / '+money(a.spent-e))+line(t('Cash balance','На руках'),money(a.cashNow))+line(t('Future transfers','Будущие переводы'),money(a.fx))+line(t('Bills & daily minimum','Платежи и ежедневный минимум'),money(totalOf(a.bills,x=>x)))+line(t('Monthly savings goal','Цель на месяц'),money(p.goal))+line(t('Projected free budget','Свободный остаток по плану'),money(z.free))+line(t('Separate reserve','Отдельный резерв'),money(a.reserve))+tip(verdict(a,z)),closed()?link('plan',t('Edit','Изменить')):link('risk',t('Risk Lab','Проверить риски')))}
  <div class="stack">${card(t('Transfers','Переводы'),list+tip(t('When a transfer arrives, open it and choose Received.','Когда перевод придёт, откройте его и выберите «Получен».')),link('transfer-new',t('+ Add','+ Добавить')))}
@@ -100,7 +101,13 @@ function readTransfer(optional=false){
  const str=$('#manual').value.trim(),manual=Number(str.replace(',','.'));
  if(optional&&foreign===0&&!book[month]?.foreign&&!str&&fee===0&&flat===0)return {foreign:0,fee:0,flat:0,manual:0,code,actual:0,received:false,due:null};
  if(!foreign||(!received&&due<today)||fee===null||flat===null||fee>=10000||!due||!due.startsWith(month)||received&&(!actual||due>today)||str&&(!/^\d+([.,]\d{1,8})?$/.test(str)||manual<.0001||manual>10000000)||foreign/(manual||rate(code))>1e12)return null;
- const x={code,foreign,fee,flat,due,manual,actual:received?actual:0,received};
+ const entry=book[month],old=optional||transferIndex===0?entry:entry?.more?.[transferIndex-1];
+ const same=old?.code===code&&old.foreign===foreign,confirmed=same&&old.received&&received&&old.due===due;
+ const quote=rates[code],known=same&&old.reference;
+ const x={code,foreign,fee,flat,due,manual,actual:received?actual:0,received,
+  reference:known||(!received?quote.rate:null),referenceDate:known?old.referenceDate:!received?quote.date:null,
+  receiptRate:received?(confirmed?old.receiptRate||null:quote.rate):null,
+  receiptDate:received?(confirmed?old.receiptDate||null:quote.date):null};
  return net(x,1/(manual||rate(code)))||received?x:null
 }
 function preview(){
@@ -158,7 +165,7 @@ function confirmItem(k){
 }
 function newId(){return Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-")}
 function copyDemo(){
- modal(t('Try editing the sample?','Изменить пример?'),tip(t('Keep a copy of the sample in this browser to explore changes. For an empty plan, choose Start fresh.','Сохраните копию примера в браузере, чтобы менять её. Для пустого плана выберите «С нуля».')),t('Use sample','Скопировать'),()=>{
+ modal(t('Try editing the sample?','Изменить пример?'),tip(t('Copy the sample to your current month. Payment dates and daily limits adapt to the remaining days. For an empty plan, choose Start fresh.','Даты платежей и дневной лимит в копии пересчитаются на оставшиеся дни текущего месяца. Для пустого плана выберите «С нуля».')),t('Use sample','Скопировать'),()=>{
  const p=sample();p.items.forEach(x=>x.id=newId());book[month]=p;save()
  },link('plan',t('Start fresh','С нуля')))
 }

@@ -27,12 +27,18 @@ const cats=[
 const cat=i=>cats[i][+ru];
 const blank=()=>({fixed:0,foreign:0,code:'USD',fee:0,goal:0,manual:0,items:[]});
 const example=()=>!Object.keys(book).length&&month===today.slice(0,7);
-const plan=()=>book[month]||(example()?sample():blank());
+const demoDate='2026-12-10',demoMonth=demoDate.slice(0,7);
+const plan=()=>book[month]||(example()?sample(demoMonth,10):blank());
 let rates={CNY:{rate:1,date:today}},cache=read('fx',null),syncing=false,failed=false;
+function validQuote(r){
+ if(!r||!Number.isFinite(r.rate)||r.rate<1e-7||r.rate>1e7||!/^\d{4}-\d\d-\d\d$/.test(r.date))return false;
+ const d=new Date(r.date+'T00:00Z');
+ return Number.isFinite(+d)&&d.toISOString().slice(0,10)===r.date;
+}
 function applyRates(list){
  let count=0;
  for(const r of list){
- if(r?.base==='CNY'&&r.quote!=='CNY'&&codes.includes(r.quote)&&Number.isFinite(r.rate)&&r.rate>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date<=today&&(!rates[r.quote]||r.date>=rates[r.quote].date)){rates[r.quote]=r;count++}
+ if(r?.base==='CNY'&&r.quote!=='CNY'&&codes.includes(r.quote)&&validQuote(r)&&r.date<=today&&(!rates[r.quote]||r.date>=rates[r.quote].date)){rates[r.quote]=r;count++}
  }
  return count;
 }
@@ -52,7 +58,10 @@ async function refresh(force=false){
  }catch{failed=true}
  syncing=false;
  if(dialog.open)deferredRefresh=true;
- if(dialog.open||['INPUT','SELECT'].includes(document.activeElement?.tagName)&&page!=='risk'){updateFx();if($('#preview'))preview()}
+ if(dialog.open||['INPUT','SELECT'].includes(document.activeElement?.tagName)){
+  updateFx();if($('#preview'))preview();
+  if(!dialog.open&&page==='risk')paintLab();
+ }
  else render();
  if(force)toast(failed?t('Offline · using stored rates','Нет связи · сохранённые курсы'):t('Rates checked','Курсы проверены'))
 }
@@ -142,9 +151,9 @@ const titles=()=>({home:t('Overview','Обзор'),budget:t('Budget','Бюдже
 function render(){
  document.documentElement.lang=t('en','ru');document.title='YuanZen · '+titles()[page];
  $('header').innerHTML='<div class="wrap"><a class="brand" href="#home"><img src="coin.svg" width="39" height="39" alt="">YuanZen</a><nav>'+Object.entries(titles()).map(([k,v])=>'<a href="#'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</a>').join('')+'</nav><label class="picker language">'+ico('globe')+t('EN','RU')+ico('chevron-down',16)+'<select id="lang" aria-label="Language / Язык"><option value="en">English</option><option value="ru" '+(ru?'selected':'')+'>Русский</option></select></label></div>';
- const cal='<div class="month">'+action('prev','','','chevron-left',t('Previous month','Предыдущий месяц'))+ico('calendar-days')+date(month+'-01',{month:'long',year:'numeric'}).replace(' г.','')+action('next','','','chevron-right',t('Next month','Следующий месяц'))+'</div>';
+ const cal=example()?'':'<div class="month">'+action('prev','','','chevron-left',t('Previous month','Предыдущий месяц'))+ico('calendar-days')+date(month+'-01',{month:'long',year:'numeric'}).replace(' г.','')+action('next','','','chevron-right',t('Next month','Следующий месяц'))+'</div>';
  const finance=page!=='rates'&&page!=='about';
- const bar='<div class="top"><div><h1>'+titles()[page]+'</h1>'+(finance&&example()?action('copy-demo',t('Sample budget','Пример бюджета'),'pill','sprout'):'')+'</div>'+(finance?'<div>'+cal+(page==='home'&&current()?action('add',t('Add expense','Добавить расход'),'primary','plus'):page==='budget'&&!closed()?action('plan',t('Edit budget','Изменить бюджет'),'primary','pencil'):page==='risk'?action('budget',t('Budget','Бюджет'),'outline','wallet'):'')+'</div>':'')+'</div>';
+ const bar='<div class="top"><div><h1>'+titles()[page]+'</h1>'+(finance&&example()?action('copy-demo',t('Sample','Пример')+' · '+date(demoDate),'pill','sprout'):'')+'</div>'+(finance&&!(example()&&page==='home')?'<div>'+cal+(example()&&page!=='home'?action('plan',t('My budget','Мой бюджет'),'primary','pencil'):page==='home'&&current()?action('add',t('Add expense','Добавить расход'),'primary','plus'):page==='budget'&&!closed()?action('plan',t('Edit budget','Изменить бюджет'),'primary','pencil'):page==='risk'?action('budget',t('Budget','Бюджет'),'outline','wallet'):'')+'</div>':'')+'</div>';
  main.innerHTML=bar+(page==='home'?'<div class="grid overview">'+summary()+converter()+insight()+'</div><div class="grid lower">'+breakdown()+expenses()+'</div>':page==='risk'?lab():page==='rates'?market():page==='budget'?budget():about());
  paintLab();
  $('footer').innerHTML='<span>'+ico('lock-keyhole',16)+(storageOK?t('Data stays in this browser','Данные хранятся в этом браузере'):t('Storage unavailable · changes are temporary','Хранилище недоступно · изменения временные'))+'</span>'+(Object.keys(book).length?action('reset',t('Clear my data','Очистить мои данные'),'link'):'');
@@ -165,7 +174,7 @@ function save(){
  freeze();remember();write('plans',book);dialog.close();render();toast(storageOK?t('Saved in this browser','Сохранено в браузере'):t('Temporary session only','Только для текущего сеанса'))
 }
 function freeze(){
- for(const [m,p] of Object.entries(book))if(m<today.slice(0,7)&&!p.manual&&!p.locked&&p.foreign){
+ for(const [m,entry] of Object.entries(book))for(const p of [entry,...(entry.more||[])])if(m<today.slice(0,7)&&!p.manual&&!p.locked&&p.foreign){
  const row=p.last||rates[p.code];p.locked=row.rate;p.asof=row.date
  }
 }
@@ -190,6 +199,7 @@ document.addEventListener('click',e=>{
  const k=e.target.closest('[data-act]')?.dataset.act;if(!k)return;
  if(k==='copy-demo')copyDemo();else if(k==='risk')location.hash='risk';
  else if(k==='fetchhist')loadHistory();
+ else if(k==='scenario-reset'){share=50;rounds=3;allowBridge=true;goalPct=100;scenario={drop:0,delay:0,extra:0};render();$('[data-act="scenario-reset"]').focus({preventScroll:true})}
  else if(k.startsWith('view-')){
  riskView=k.slice(5);
  document.querySelectorAll('#riskViews button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.act===k));
@@ -199,7 +209,9 @@ document.addEventListener('click',e=>{
  else if(k.startsWith('preset-')||k.startsWith('cell-')||k.startsWith('share-')){
  const [kind,i,j]=k.split('-');
  if(kind==='cell'){scenario.drop=+i;scenario.delay=+j}
- else if(kind==='share')share=+i;
+ else if(kind==='share'){
+  share=+i;$('#share').value=i;$('#share').dispatchEvent(new Event('input',{bubbles:true}));return
+ }
  else{const [,drop,delay,extra]=scenarios()[i];scenario={drop,delay,extra}}
  for(const [id,n] of Object.entries({...scenario,share})){
  $('#'+id).value=id==='extra'?n/100:n;
@@ -224,7 +236,7 @@ document.addEventListener('click',e=>{
  else if(k.startsWith('edit-'))expense(k.slice(5));
  else if(k==='reset'||k==='delete'){
  const reset=k==='reset';
- modal(reset?t('Clear all monthly plans and expenses?','Очистить все планы и расходы?'):t('Delete this expense?','Удалить расход?'),'<p>'+t('This cannot be undone.','Действие нельзя отменить.')+'</p>',t('Delete','Удалить'),()=>{if(reset){book={};histIndex=0;scenario={drop:10,delay:0,extra:0};share=50;rounds=3}else book[month].items=book[month].items.filter(o=>o.id!==editing.id);save()},action('close',t('Cancel','Отмена'),'outline'))
+ modal(reset?t('Clear all monthly plans and expenses?','Очистить все планы и расходы?'):t('Delete this expense?','Удалить расход?'),'<p>'+t('This cannot be undone.','Действие нельзя отменить.')+'</p>',t('Delete','Удалить'),()=>{if(reset){book={};histIndex=0;scenario={drop:10,delay:0,extra:0};share=50;rounds=3;allowBridge=true;goalPct=100}else book[month].items=book[month].items.filter(o=>o.id!==editing.id);save()},action('close',t('Cancel','Отмена'),'outline'))
  }else if(k==='swap'){[inputCode,outputCode]=[outputCode,inputCode];render()}
  else if(k==='refresh')refresh(true);
  else if(k.startsWith('select-')){inputCode=k.slice(7);outputCode='CNY';quotesOpen=false;search='';render();$('#amount').focus();$('#amount').select()}
@@ -253,7 +265,7 @@ document.addEventListener('change',e=>{
 });
 function remember(){
  let changed=false;
- for(const [m,p] of Object.entries(book)){
+ for(const [m,entry] of Object.entries(book))for(const p of [entry,...(entry.more||[])]){
  if(m>=today.slice(0,7)&&p.foreign&&!p.manual&&p.last?.date!==rates[p.code].date){p.last=rates[p.code];changed=true}
  }
  if(changed)write('plans',book)

@@ -16,7 +16,7 @@ function model(p,m,now,quote){
  for(const b of p.bills||[])if(n)bills[Math.max(0,+b.date.slice(-2)-start)]+=b.sum;
  return {m,start,n,spent,cashNow,all,active,bills,goal:p.goal,reserve:p.reserve||0,missing:pending.length-active.length,fx:totalOf(active,x=>net(x,x.unit))};
 }
-function project(a,{drop=0,delay=0,extra=0,boost=0,omit=-1}={}){
+function project(a,{drop=0,delay=0,extra=0,boost=0,repay=0,omit=-1}={}){
  const incoming=Array(a.n).fill(0);
  let late=0,loss=0;
  for(const x of a.active){
@@ -27,12 +27,14 @@ function project(a,{drop=0,delay=0,extra=0,boost=0,omit=-1}={}){
  }
  let balance=a.cashNow+boost-extra,min=balance,first=balance<0?a.start:null,limit=Infinity;
  const rows=a.bills.map((bill,i)=>{
+  const payment=i===a.n-1?repay:0;
+  bill+=payment;
   balance+=incoming[i]-bill;
   min=Math.min(min,balance);
   if(balance<0&&first===null)first=i+a.start;
   const free=balance-(i===a.n-1?a.goal:0);
   limit=Math.min(limit,Math.floor(free/(i+1)));
-  return {day:i+a.start,bill,income:incoming[i],balance,free};
+  return {day:i+a.start,repay:payment,bill,income:incoming[i],balance,free};
  });
  const free=balance-a.goal,room=Math.min(min,free);
  return {rows,free,min,first,balance,loss,late,room,need:Math.max(0,-min),topup:Math.max(0,-room),
@@ -55,12 +57,41 @@ function thresholds(a,x){
  const price=v=>v?(v+(x.flat||0))/(x.foreign*(1-x.fee/10000)):0;
  return [price(need),price(Math.max(need,-base.free))];
 }
-function trade(a,s,share){
+// A temporary advance must be repaid after the last inflow and before savings.
+function intervention(a,s){
+ const v=project(a,s),permanent=Math.max(0,-v.free);
+ return {permanent,temporary:v.topup-permanent,outside:Math.max(0,v.topup-a.reserve),
+  lowerGoal:!v.need&&permanent?a.goal-permanent:null};
+}
+function trade(a,s,share,allowBridge=true){
  const initial=project(a),hit=project(a,s);
  const impact=Math.max(0,initial.free-hit.free);
  const draw=Math.min(a.reserve,Math.round(impact*share/100));
- const z=project(a,{...s,boost:draw});
- return {...z,draw,impact,left:a.reserve-draw,cut:Math.min(Math.max(0,initial.free),impact-draw)};
+ const after=project(a,{...s,boost:draw});
+ const bridge=allowBridge&&after.balance>=0?Math.min(a.reserve-draw,after.need):0;
+ const z=bridge?project(a,{...s,boost:draw+bridge,repay:bridge}):after;
+ return {...z,draw,bridge,impact,left:a.reserve-draw,cut:Math.min(Math.max(0,initial.free),impact-draw)};
+}
+function runway(a,optional,boost,extra=0){
+ const z=project({...a,bills:a.bills.map(v=>v+optional)},{boost,delay:31,extra});
+ return z.first===null?a.n:z.first-a.start;
+}
+function frontier(a,s,goal=a.goal){
+ const grid=[...new Set([0,5,10,20,30,50,100,s.drop??0])].sort((a,b)=>a-b);
+ return grid.map(drop=>{
+  const {daily,topup}=project({...a,goal},{...s,drop});
+  return {drop,daily,topup};
+ });
+}
+// Source currency per CNY. Calculate each leg from rounded totals so they reconcile exactly.
+function breakdownFX(x,current){
+ if(x.received&&!x.receiptRate)return null;
+ const ref=x.received?x.receiptRate:current;
+ const base=roundFen(x.foreign/(x.reference||ref)),market=roundFen(x.foreign/ref);
+ const unit=x.manual?1/x.manual:1/ref;
+ const gross=roundFen(x.foreign*unit),expected=net(x,unit);
+ const amount=x.received?x.actual:expected;
+ return {base,movement:base-market,bank:market-gross,fees:gross-expected,other:expected-amount,amount};
 }
 function strategies(data,foreign,fee,flat){
  const groups={};
@@ -77,4 +108,4 @@ function strategies(data,foreign,fee,flat){
   return {m,parts,change:100*(rows.at(-1).rate/rows[0].rate-1)};
  });
 }
-if(typeof module!=='undefined')module.exports={model,net,project,tolerance,thresholds,trade,strategies,endDay};
+if(typeof module!=='undefined')module.exports={model,net,project,tolerance,thresholds,trade,strategies,endDay,intervention,runway,frontier,breakdownFX};

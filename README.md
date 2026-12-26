@@ -20,7 +20,9 @@ Open Risk Lab in a fresh browser session. In the example a student started with 
 | Savings goal | ¥1,000 | ¥1,000 |
 | **Free budget** | **¥1,000** | **¥600** |
 
-A 10% exchange rate decline cuts the free budget by **40%**. Select **Both + cost** to add a seven-day delay and a ¥300 cost. Open **Calendar** to see the first shortfall. Move the reserve slider to compare the cost of each choice.
+A 10% exchange rate decline cuts the free budget by **40%**. The example uses December 10, 2026 so the outcome stays the same on every visit. Choose **3 days late** to see a ¥250 cash gap before the transfer on December 15. With no discretionary spending, a temporary advance of ¥250 covers rent and daily essentials and can be returned by December 31. Copying the example adapts dates and the tuition bill to the remaining days of the current month.
+
+Select **Both + cost** to add a seven-day delay and a ¥300 cost. Open **Calendar** to see the first shortfall. Move the reserve slider to compare the cost of each choice.
 
 ## How the research shaped the tool
 
@@ -40,7 +42,9 @@ In Exchange rates, expand **All exchange rates** to search the full list. Histor
 - Months are independent, in China time. Transfers without a current or future date are excluded from projections until updated. Manually reschedule a transfer crossing a month boundary. Received money stays fixed.
 - The model subtracts a one-off expense immediately. Transfers precede same-day bills. The daily minimum applies from today through month-end. The monthly savings goal is reserved on the last day. Daily discretionary capacity is the minimum over days of cumulative funds remaining divided by days elapsed, rounded down to the fen. A deficit sets that limit to zero.
 - The reverse test holds other factors fixed, changing the rate in basis points or the delay in whole days across all pending transfers. Critical rates quote yuan per foreign unit for one transfer at a time. A rate cannot fix a shortfall before arrival.
-- The reserve slider tests use of existing savings for the monthly loss. The repeat scenario assumes no replenishment or later recovery. A temporary liquidity gap is shown separately.
+- The reserve slider tests use of existing savings for the monthly loss. The repeat scenario assumes no replenishment or later recovery. A temporary advance covers a cash shortfall only if the closing balance allows repayment. Repayment is deducted before the savings target. The minimum permanent contribution is the closing shortfall after savings. The rest of the peak funding need is temporary.
+- The daily limit comparison fixes the delay and one-off cost while varying the exchange rate and savings target. The time-without-transfers comparison counts full days through month-end before savings.
+- New planned transfers store the dated reference rate available when entered. Confirmation records the quote available at confirmation, which can differ from the actual transaction date. The breakdown separates reference changes, bank rate differences, fees and any remaining discrepancy. Older receipts without a quote show only known amounts.
 - Historical comparison assumes the entire foreign amount is available from the start. Conversions use the first available quote on or after each scheduled date, with percentage and fixed costs per conversion. It compares net receipts, without interest or a model of payment deadlines. These scenarios do not predict future rates.
 
 ## Data and privacy

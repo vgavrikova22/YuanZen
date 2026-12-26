@@ -217,3 +217,37 @@ dialog:has(.budgetForm){padding-bottom:14px}
 @media(min-width:351px) and (max-width:600px){
  .transferMore select#status{font-size:.87rem;padding-inline:4px}
 }
+
+/* Scenario results and accessible comparisons */
+#bridgeOpt{display:flex;align-items:center;gap:10px;font-size:.95rem;margin:14px 0;cursor:pointer}
+#bridgeOpt input{width:20px;height:20px;flex:none;accent-color:var(--jade)}
+#decisions .key{margin-top:12px}
+#decisions .numbers,#advice .result{margin:14px 0}
+#decisions b,.key b,.barline b,.frontRow b{overflow-wrap:anywhere;min-width:0;font-variant-numeric:tabular-nums}
+#adjust{margin:18px 0}
+#adjust .slider{margin-bottom:5px}
+#adjust .chips{margin-top:0}
+#survival{max-width:760px}
+.coverage{margin:18px 0;font-size:.93rem}
+.coverage .row{margin-bottom:8px;align-items:baseline;gap:10px}
+.coverage b{white-space:nowrap}
+.coverage small{display:block;margin-top:6px;color:#51665d}
+.track{height:10px;border-radius:4px;background:#edf2ed;position:relative;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;background:#98c4aa;border-radius:3px}
+.track i:last-child{background:var(--jade)}
+.frontRow{display:grid;grid-template-columns:52px minmax(24px,1fr) minmax(76px,auto);align-items:center;gap:10px;padding:10px 6px;font-size:.86rem}
+.frontRow b{text-align:right}
+.frontRow.chosen{background:#e5f1e7;border-radius:7px}
+[data-view="limits"]{align-items:start}
+.rateGrid details>summary{overflow-wrap:anywhere}
+.panel details>summary{cursor:pointer;line-height:1.45}
+#riskViews button{min-height:44px}
+@media(max-width:640px){
+ .top:has(.pill)>div:first-child{width:100%;justify-content:space-between;gap:5px}
+ .top:has(.pill)>div:last-child{width:100%;justify-content:flex-end}
+ .top .pill{font-size:.76rem;white-space:normal;line-height:1.32}
+ #riskViews .chip{flex-shrink:1;white-space:normal}
+ .barline{grid-template-columns:68px minmax(15px,1fr) minmax(76px,auto)}
+ .frontRow{gap:7px;grid-template-columns:50px minmax(20px,1fr) minmax(66px,auto)}
+ .panel .numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

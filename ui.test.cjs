@@ -79,3 +79,51 @@ test('a failed history request cannot block a different currency',async()=>{
  done({ok:false});await first;
  assert.equal(run('pendingHistory.size'),0)
 });
+
+test('example is stable through year-end and leap February, personal calendar stays local',()=>{
+ const {run}=fixture();
+ for(const date of ['2026-12-26','2026-12-31','2027-01-01','2028-02-29']){
+  run("today='"+date+"';month=today.slice(0,7)");
+  assert.equal(run("project(data(),{delay:3}).need"),25000);
+  assert.equal(run("data().n"),22);
+  assert.equal(run("project(data(),{drop:10}).free"),60000);
+  assert.equal(run("book[month]=sample();data().start"),Number(date.slice(-2)));
+  run("book={}");
+ }
+});
+test('reference rates saved independently of later live quotes',()=>{
+ const {run,set}=fixture();
+ set({fixed:100,goal:0,reserve:0,floor:0,foreign:5000,fee:'1,5',manual:'12,5',flat:20,status:'no',actual:'',due:'2026-12-26',code:'RUB'});
+ run("rates.RUB.rate=12;book[month]=parsePlan();rates.RUB.rate=13");
+ set({status:'yes',actual:355});
+ assert.equal(run('book[month]=parsePlan();plan().reference'),12);
+ assert.equal(run('rates.RUB.rate=15;parsePlan().receiptRate'),13);
+});
+test('duplicate daily data does not become a complete historical month',async()=>{
+ const {run,ctx}=fixture();
+ ctx.fetch=async()=>({ok:true,json:async()=>Array.from({length:20},(_,i)=>({date:'2026-11-'+(i?'25':'01'),rate:7,base:'USD',quote:'CNY'}))});
+ await run('loadHistory()');assert.equal(run("cachedHistory('USD')"),null);
+});
+
+test('date validation prevents stale or malformed feed rows replacing real quotes',()=>{
+ const {run}=fixture();
+ assert.equal(run("applyRates([{date:'2026-02-31',base:'CNY',quote:'USD',rate:1}])"),0);
+ assert.equal(run("applyRates([{date:'2026-12-26',base:'CNY',quote:'USD',rate:1e-20}])"),0);
+});
+test('simulation shows the cash gap and separates temporary from permanent use',()=>{
+ const {run}=fixture();
+ run('scenario={delay:3,drop:0,extra:0}');
+ assert.match(run('decisions(data())'),/Вернуть в резерв до конца месяца/);
+ assert.match(run('decisions(data())'),/¥250/);
+ assert.match(run('allowBridge=false;decisions(data())'),/дефицит/);
+ assert.match(run('scenario.delay=0;curveView(data())'),/¥27,27/);
+ assert.match(run('goalPct=0;curveView(data())'),/¥72,72/);
+});
+test('additional transfers keep their own reference when the main source changes',()=>{
+ const {run,set}=fixture();
+ run("book[month]={...blank(),more:[{code:'RUB',foreign:500000,reference:11,referenceDate:'2026-12-24'}]};transferIndex=1");
+ set({foreign:5000,fee:'0',manual:'',flat:0,status:'no',actual:'',due:'2026-12-26',code:'RUB'});
+ assert.equal(run('readTransfer().reference'),11);
+ set({code:'USD'});
+ assert.equal(run('readTransfer().reference'),run('rates.USD.rate'));
+});

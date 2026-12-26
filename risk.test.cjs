@@ -45,3 +45,34 @@ eq(project(model(p,'2026-01','2026-02-01',()=>.15)).daily,0);
 eq(net({foreign:50,fee:100,flat:0},1),50);
 eq(project(M({due:'2026-01-01'}),{drop:100}).loss,400000);
 console.log("Month boundaries and simultaneous shocks passed")
+
+const {intervention,runway,frontier,breakdownFX}=require('./engine');
+const safe=M({reserve:80000}),late={delay:3};
+const bridged=trade(safe,late,0);
+eq(bridged.bridge,40000);eq(bridged.left,80000);eq(bridged.draw,0);
+eq(bridged.free,100000);eq(bridged.need,0);eq(bridged.rows.at(-1).repay,40000);
+eq(trade(safe,late,0,false).need,40000);
+eq(trade(a,late,0).need,10000);
+eq(trade(safe,{delay:31},100).bridge,0);
+eq(intervention(safe,late).temporary,40000);
+eq(intervention(safe,{drop:30,delay:3}).permanent,20000);
+eq(intervention(safe,{drop:30,delay:3}).temporary,20000);
+eq(intervention(safe,{drop:30}).lowerGoal,80000);
+eq(intervention(safe,{delay:31}).lowerGoal,null);
+eq(intervention(a,late).outside,10000);
+eq(runway(safe,0,0),3);
+eq(runway(safe,0,80000),30);
+eq(runway(safe,200000,80000),1);
+eq(runway(M({fixed:500000}),0,0),31);
+eq(frontier(a,{delay:0,extra:0}).find(x=>x.drop===10).daily,1935); // 60000 / 31
+const parts=breakdownFX({foreign:10000,fee:100,flat:200,manual:1/6,unit:6,reference:0.125,receiptRate:1/7,received:true,actual:58000},.1);
+eq(parts.base,80000);eq(parts.movement,10000);eq(parts.bank,10000);eq(parts.fees,800);eq(parts.other,1200);
+eq(breakdownFX({...p,received:true,actual:1000},.2),null);
+for(let i=0;i<500;i++){
+ const a=M({reserve:i*356,fixed:i*724,goal:i*287,floor:i*2});
+ const s={drop:i%101,delay:i%32,extra:i*100},m=intervention(a,s);
+ eq(project(a,{...s,boost:m.permanent+m.temporary,repay:m.temporary}).status,0);
+ const v=trade(a,s,i%101);
+ eq(v.free,project(a,s).free+v.draw);assert.ok(v.left>=v.bridge);
+}
+console.log("Bridge, minimum funding, runway, FX reconciliation and 500 combined shocks passed");

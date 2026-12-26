@@ -7,7 +7,7 @@ const monthNow=()=>today.slice(0,7);
 const histKey=code=>code+'.'+monthNow();
 function cachedHistory(code){
  const key=histKey(code),saved=histories[key]||read('hist.'+key,null);
- return Array.isArray(saved?.rows)&&saved.rows.length?saved:null;
+ return Array.isArray(saved?.rows)&&saved.rows.length&&saved.rows.every((r,i)=>validQuote(r)&&r.date.slice(0,7)<monthNow()&&(!i||r.date>saved.rows[i-1].date))?saved:null;
 }
 function historicalRows(x){
  const r=cachedHistory(x.code);
@@ -34,7 +34,8 @@ async function loadHistory(){
  const res=await fetch('https://api.frankfurter.dev/v2/rates?base='+k+'&quotes=CNY&from='+start+'&to='+last,{signal:AbortSignal.timeout(12000),credentials:'omit',cache:'no-store'});
  if(!res.ok)throw Error();
  const raw=await res.json();
- const rows=raw.filter(r=>r?.base===k&&r.quote==='CNY'&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&r.date>=start&&r.date<=last&&Number.isFinite(r.rate)&&r.rate>0).map(({date,rate})=>({date,rate})).sort((a,b)=>a.date.localeCompare(b.date));
+ const valid=raw.filter(r=>r?.base===k&&r.quote==='CNY'&&validQuote(r)&&r.date>=start&&r.date<=last).map(({date,rate})=>({date,rate})).sort((a,b)=>a.date.localeCompare(b.date));
+ const rows=[...new Map(valid.map(r=>[r.date,r])).values()];
  if(!strategies(rows,x.foreign,x.fee,x.flat||0).length)throw Error();
  const prev=cachedHistory(k);
  if(prev&&strategies(prev.rows,x.foreign,x.fee,x.flat||0).length>strategies(rows,x.foreign,x.fee,x.flat||0).length)throw Error();
@@ -90,10 +91,21 @@ function historyPanel(){
 function costs(){
  const a=data();
  return card(example()?t('Sample transfer','Пример перевода'):t('Your transfers','Ваши переводы'),(a.all.length?a.all.map(x=>{
- const gross=Math.round(x.foreign/rate(x.code)),bank=Math.round(x.foreign*x.unit),actual=x.received?x.actual:net(x,x.unit),gap=gross-actual;
- return `<h3>${num(x.foreign/100,2)} ${x.code} · ${date(rates[x.code].date)}</h3>`+
- line(t('At reference rate','По справочному курсу'),money(gross))+
- (x.received?'':line(t('Rate difference','Разница из-за курса'),money(gross-bank))+line(t('Fees','Комиссии'),money(bank-actual)))+
- line(x.received?t('Received','Зачислено'):t('Net estimate','После комиссий'),money(actual))+line(t('Difference vs reference','Разница со справочным'),money(gap)+(gross?' · '+num(100*gap/gross,2)+'%':''))
- }).join(''):tip(t('Add a transfer with your bank rate and fees in Budget.','Укажите курс банка и комиссии при добавлении перевода.')))+tip(a.all.some(x=>x.received)?t('For past transfers this difference includes rate changes since receipt.','Для полученных переводов разница включает изменение курса после зачисления.'):t('A positive difference means fewer yuan than at the reference rate.','Положительная разница означает, что вы получите меньше юаней, чем по справочному курсу.')),link('budget',t('Budget','Бюджет')))
+ const quote=rates[x.code],v=breakdownFX(x,x.locked||quote.rate);
+ const title=num(x.foreign/100,2)+' '+x.code+' → '+money(x.received?x.actual:net(x,x.unit));
+ const refDate=x.received?x.receiptDate:x.asof||quote.date;
+ return `<details><summary>${title}</summary>`+
+ (!v?tip(t('No reference quote was saved at confirmation. Only the actual receipt is known.','При подтверждении курс не сохранился. Известна только сумма зачисления.')):
+ line(x.reference?t('At planning','На момент планирования'):t('Reference amount','По справочному курсу'),money(v.base))+
+ (x.reference?line(t('Market movement','Изменение курса'),money(v.movement)):'')+
+ (x.manual?line(t('Bank rate difference','Разница курса банка'),money(v.bank)):'')+
+ line(t('Fees','Комиссии'),money(v.fees))+
+ (x.received&&v.other?line(t('Unexplained difference','Прочая разница'),money(v.other)):'')+
+ line(x.received?t('Received','Зачислено'):t('Net estimate','После комиссий'),money(v.amount))+
+ line(t('Total difference','Итого разница'),money(v.base-v.amount))+
+ tip(t('Reference quotes','Даты справочных курсов')+' · '+[x.referenceDate,refDate].filter(Boolean).map(d=>date(d)).join(' → ')+
+ (x.received?t('. Confirmation uses the latest available quote at that time.','. При подтверждении используется доступная на тот момент котировка.'):''))
+ )+'</details>'
+ }).join(''):tip(t('Add a transfer with your bank rate and fees in Budget.','Укажите курс банка и комиссии при добавлении перевода.')))+
+ (a.all.length?tip(t('Positive differences reduce the amount received. Negative ones increase it.','Положительная разница уменьшает сумму к получению, отрицательная увеличивает.')):''),link('budget',t('Budget','Бюджет')))
 }
